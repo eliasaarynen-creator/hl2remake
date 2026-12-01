@@ -48,20 +48,21 @@ function hands3(body){
 }
 // A curved, textured shell for each recorded pose. Each facet has its own depth
 // and normal. The atlas supplies directional skin, clothing and animation frames.
-function actor3(root,type){
+function actor3(root,type,light=false){
   const friend=type==='kajo'||type==='saro',story=['soul','gman','ghost'].includes(type);
   const file=story?'story-model-'+(type==='soul'?'soul':'gman'):'actor-'+type;
   const views=story?12:8,cols=story?4:8,rows=story?3:friend?7:type==='giant'?8:6;
   const aspect={soul:162/316,gman:212/406,ghost:212/406,kajo:178/278,saro:178/278,guard:137/203,giant:169/223}[type];
   const height=1.78,width=aspect*height,facets=[],shell=group3(root);
-  floorMark(root,0,0,width*.89,.4,'contact-shadow');
-  const divisions=7,depth=type==='giant'?.19:.112;
+  if(!light)floorMark(root,0,0,width*.89,.4,'contact-shadow');
+  const divisions=light?1:7,depth=type==='giant'?.19:.112;
   for(let i=0;i<divisions;i++){
     const a=i/divisions,b=(i+1)/divisions;
     const z=u=>depth*Math.sqrt(Math.max(0,1-(2*u-1)**2));
     const x0=(a-.5)*width,x1=(b-.5)*width,z0=z(a),z1=z(b);
     const strip=Math.hypot(x1-x0,z1-z0),yaw=Math.atan2(z0-z1,x1-x0);
     const part=face3(shell,(x0+x1)/2,height/2,(z0+z1)/2,strip+.0018,height,'rotateY('+yaw+'rad)','actor-skin');
+    if(light)Object.assign(part.dataset,{atlas:file,cols,rows});
     const texWidth=strip*divisions;
     part.style.backgroundImage='url(assets/'+file+'.webp)';
     part.style.backgroundSize=px(texWidth*cols)+' '+px(height*rows);
@@ -81,7 +82,10 @@ function actor3(root,type){
     const frame=row*cols+col;
     if(frame!==previous){
       previous=frame;
-      for(const {part,texWidth,a} of facets)part.style.backgroundPosition=px(-(col+a)*texWidth)+' '+px(-row*height);
+      for(const {part,texWidth,a} of facets){
+        if(light)Object.assign(part.dataset,{col,row});
+        else part.style.backgroundPosition=px(-(col+a)*texWidth)+' '+px(-row*height);
+      }
     }
     // Rotate in sub-view increments so the shell remains three-dimensional between views.
     return -index*2*Math.PI/views;

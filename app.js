@@ -3,7 +3,14 @@ const $=id=>document.getElementById(id), home=$('home'), arena=$('arena'), panel
 const icons=name=>'<svg class="icon" aria-hidden="true"><use href="#'+name+'"/></svg>';
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
-const prefs=Object.assign({sound:true,volume:65,sensitivity:50},read('lambda.settings',{}));
+const prefs=Object.assign({sound:true,volume:65,sensitivity:50,graphics:'light'},read('lambda.settings',{}));
+prefs.graphics=prefs.graphics==='full'?'full':'light';
+function reflectGraphics(){
+  arena.classList.toggle('light-render',prefs.graphics==='light');
+  const selector=$('graphics');
+  if(selector)selector.value=prefs.graphics;
+}
+reflectGraphics();
 const radio=new CampaignRadio($('radio'),prefs);
 let game=null,view='',parentView='',previousFocus=null,inGame=false,audioCtx,master,drone,toastTimer,practice=false,metroReplay=false,footBuffer;
 let progress=read('lambda.progress',null),drag=null,padPointer=null;
@@ -69,9 +76,9 @@ function renderPanel(){
   }else if(name==='controls'){
     heading='Ohjaimet';html='<p class="fieldlabel">CITY 17 · FANITEHTÄVÄ</p>'+row('Liiku',['W','A','S','D'])+row('Eteen ja taakse',['↑','↓'])+row('Katso ympärillesi',['Hiiri'])+row('Käänny',['←','→'])+row('Juokse',['Shift'])+row('Hyppää',['Välilyönti'])+row('Kyykisty',['Ctrl','C'])+row('Tartu, vapauta tai käytä',['E','Hiiren 1'])+row('Ammu pulssikiväärillä',['Hiiren 1','F'])+row('Heitä ja kelaa laiturilla',['E','λ'])+row('Syöksy ja väistä',['Q'])+row('Tauko',['Esc'])+'<p class="helpfooter">Ruutuohjaimen saa esiin pelin oikeasta yläkulmasta. Liiku vetämällä vasenta ohjainta ja käänny vetämällä pelikenttää. λ-painikkeella voit käyttää esineitä ja siepata tai palauttaa energiapallon. Ratapihalla pidä ampumapainiketta pohjassa. Pulssikiväärissä on loputtomasti panoksia. Betonivallit ja rahtikontit pysäyttävät vihollisten tulen ja järistykset. Syöksy liikesuuntaan omalla painikkeellaan.</p>';
   }else if(name==='settings'){
-    heading='Asetukset';html='<div class="row"><span>Äänet</span><button id="soundToggle" class="toggle"></button></div><div class="row"><label for="volume">Äänenvoimakkuus<small id="volumeValue"></small></label><input id="volume" type="range" min="0" max="100" value="'+Number(prefs.volume)+'"></div><div class="row"><label for="sensitivity">Hiiren herkkyys<small id="sensValue"></small></label><input id="sensitivity" type="range" min="1" max="100" value="'+Number(prefs.sensitivity)+'"></div><p class="helpfooter">Asetukset tallentuvat tähän selaimeen.</p>';
+    heading='Asetukset';html='<div class="row"><label for="graphics">Grafiikka</label><select id="graphics"><option value="light">Kevyt · 30 FPS</option><option value="full">Täysi tarkkuus</option></select></div><div class="row"><span>Äänet</span><button id="soundToggle" class="toggle"></button></div><div class="row"><label for="volume">Äänenvoimakkuus<small id="volumeValue"></small></label><input id="volume" type="range" min="0" max="100" value="'+Number(prefs.volume)+'"></div><div class="row"><label for="sensitivity">Hiiren herkkyys<small id="sensValue"></small></label><input id="sensitivity" type="range" min="1" max="100" value="'+Number(prefs.sensitivity)+'"></div><p class="helpfooter">Asetukset tallentuvat tähän selaimeen.</p>';
   }else if(name==='pause'){
-    heading='Peli tauolla';html='<p class="fieldlabel">'+(game?.metro?game.metro.route.chapter:game?.village?'LUKU 3 · SUOLASALMI':game?.encounter?'LUKU 4 · TERMINAALI 00':game?.yard?'RATAPIHA 09 · VASTARINTA':'CITY 17 · ASEMA-AUKIO')+'</p>'+choice('continue','Jatka peliä','Palaa käynnissä olevaan peliin',true)+choice('pauseControls','Ohjaimet','Liikkuminen, aseet ja vuorovaikutus',false,'keys')+choice('pauseSettings','Asetukset','Äänet ja hiiren herkkyys',false,'gear')+'<button id="toMenu" class="closealt">'+(metroReplay?'Palaa päävalikkoon':practice?'Lopeta harjoittelu':'Tallenna ja palaa päävalikkoon')+'</button>';
+    heading='Peli tauolla';html='<p class="fieldlabel">'+(game?.metro?game.metro.route.chapter:game?.village?'LUKU 3 · SUOLASALMI':game?.encounter?'LUKU 4 · TERMINAALI 00':game?.yard?'RATAPIHA 09 · VASTARINTA':'CITY 17 · ASEMA-AUKIO')+'</p>'+choice('continue','Jatka peliä','Palaa käynnissä olevaan peliin',true)+choice('pauseControls','Ohjaimet','Liikkuminen, aseet ja vuorovaikutus',false,'keys')+choice('pauseSettings','Asetukset','Grafiikka, äänet ja hiiren herkkyys',false,'gear')+'<button id="toMenu" class="closealt">'+(metroReplay?'Palaa päävalikkoon':practice?'Lopeta harjoittelu':'Tallenna ja palaa päävalikkoon')+'</button>';
     if(!practice&&!metroReplay)html+='<button id="restartStory" class="closealt">Aloita kampanja alusta</button>';
   }else if(name==='restartStory'){
     heading='Aloitetaanko metromatkasta?';
@@ -96,6 +103,9 @@ function renderPanel(){
   bind('replay',()=>begin(practice?'practice':'fresh'));bind('retry',retry);bind('continue',resume);bind('toMenu',mainMenu);
   bind('pauseControls',()=>{parentView='pause';openPanel('controls')});bind('pauseSettings',()=>{parentView='pause';openPanel('settings')});
   if(name==='settings'){
+    reflectGraphics();$('graphics').onchange=e=>{
+      prefs.graphics=e.target.value;reflectGraphics();write('lambda.settings',prefs);
+    };
     reflectSound();const update=()=>{$('volumeValue').textContent=prefs.volume+' %';$('sensValue').textContent=prefs.sensitivity+' %'};update();
     $('volume').oninput=e=>{prefs.volume=Number(e.target.value);if(prefs.sound)soundInit();update();write('lambda.settings',prefs)};$('volume').onchange=()=>tone(220);
     $('sensitivity').oninput=e=>{prefs.sensitivity=Number(e.target.value);update();write('lambda.settings',prefs)};

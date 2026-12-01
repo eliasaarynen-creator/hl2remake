@@ -166,10 +166,23 @@ class CityGame {
     if(x||y)this.pendingJoy=this.joy;
   }
   start(){
-    this.running=true;this.ui.radio.resume();
+    this.running=true;this.nextPaint=0;this.ui.radio.resume();
     if(this.metro)this.metro.syncSound(true);
     else if(!this.encounter&&!this.yard&&!this.village)this.startStationStory();
-    this.clearInput();this.last=performance.now();this.simTimer=setInterval(()=>this.advance(performance.now()),1000/60);this.frameId=requestAnimationFrame(t=>this.frame(t));this.updateUI();
+    this.clearInput();this.last=performance.now();
+    const paint=time=>{
+      if(!this.running)return;
+      this.frame(time);
+      if(this.running)this.frameId=requestAnimationFrame(paint);
+    };
+    this.simTimer=setInterval(()=>{
+      const now=performance.now();
+      this.advance(now);
+      // Some power-saving browsers deliver animation callbacks only once per second.
+      // Keep presenting on the simulation clock during those gaps in the visible game.
+      if(this.running&&prefs.graphics==='light'&&!document.hidden&&now>=this.nextPaint+4)this.frame(now);
+    },1000/60);
+    this.frameId=requestAnimationFrame(paint);this.updateUI();
   }
   stop(){this.running=false;this.metro?.pause();clearInterval(this.simTimer);this.ui.radio.pause();cancelAnimationFrame(this.frameId);this.clearInput()}
   tell(msg){this.ui.notice.textContent=msg;this.messageEnd=performance.now()+2800}
@@ -290,13 +303,20 @@ class CityGame {
     if(!this.running)return;
     this.advance(time);
     if(!this.running)return;
+    // Use the display clock for presentation. Simulation and input keep their own timing.
+    if(prefs.graphics==='light'){
+      const period=1000/30;
+      if(time+.5<this.nextPaint)return;
+      if(!this.nextPaint||time-this.nextPaint>=period)this.nextPaint=time;
+      this.nextPaint+=period;
+    }
     if(this.metro){
       this.metro.render();
-      this.frameId=requestAnimationFrame(t=>this.frame(t));return;
+      return;
     }
     if(this.village){
       this.village.render();
-      if(this.village.film){this.frameId=requestAnimationFrame(t=>this.frame(t));return}
+      if(this.village.film)return;
     }
     this.scene.render(this,time);this.drawBearing();
     const dashLabel=this.dashCooldown>0?this.dashCooldown.toFixed(1)+' s':'VALMIS';
@@ -315,7 +335,6 @@ class CityGame {
     const hint=this.encounter?this.encounter.hint():this.yard?this.yard.hint:this.village?this.village.hint:this.canBoard?'Nouse junaan':this.held>=0&&this.distance(this.station)<2.4?'Kytke kenno':this.held<0&&this.nearbyCell()>=0?'Tartu kennoon' :this.held<0&&this.nearSpirit?'Kuuntele kaikua':'';
     const prompt=hint?'[ '+keyName+' ]  '+hint:'';
     if(this.ui.interact.textContent!==prompt)this.ui.interact.textContent=prompt;
-    this.frameId=requestAnimationFrame(t=>this.frame(t));
   }
   drawBearing(){
     const e=this.encounter;

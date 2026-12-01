@@ -47,3 +47,31 @@ dialog{background:#393c36;color:var(--paper);border:1px solid #9b9b8c;border-rig
 .yard-divider{background-image:linear-gradient(175deg,#bab5a98c,#8785799c 58%,#666558af),url(assets/plaster.webp);background-size:100% 100%,157px 146px}
 .yard-divider::before{content:"";position:absolute;inset:12% 0 auto;height:8%;border-block:1px solid #847e69;background:repeating-linear-gradient(127deg,#b19b57b3 0 8px,#45473eb8 9px 17px);opacity:.84}
 .container-steel{background-image:repeating-linear-gradient(90deg,#382720bb 0 3px,#98796370 5px 14px,#503d2fa6 17px 21px),linear-gradient(#7f65538c,#7552419e),url(assets/alloy.webp);background-size:21px 100%,100% 100%,220px 205px}
+
+#graphics{color:var(--paper);background:#2a302b;border:1px solid #919285;border-radius:2px;padding:.4rem .65rem;font:inherit}
+#weaponRig[data-sprite=pulse]::after,#weaponRig[data-sprite=gravity]::after{
+  content:"";position:absolute;right:3%;bottom:-1%;width:min(36vw,51vh);aspect-ratio:420/354;
+  background:url(assets/weapon-pulse.webp) 0 100%/300% 100% no-repeat;
+}
+#weaponRig[data-sprite=gravity]::after{aspect-ratio:437/393;background-image:url(assets/weapon-gravity.webp)}
+#weaponRig[data-sprite][data-pose="1"]::after{background-position-x:50%}
+#weaponRig[data-sprite][data-pose="2"]::after{background-position-x:100%}
+.light-render .face{box-shadow:none}
+.light-render .metro-glass,.light-render #metroBeam,.light-render #transferFlare{mix-blend-mode:normal}
+.mini-world{display:block;width:100%;height:100%;overflow:hidden;pointer-events:none}
+
+.mini-world{image-rendering:pixelated}
+.light-render #world:not([data-stage=boss]){background:linear-gradient(#738f99,#b3bbae 53%,#91958c)}
+.light-render #world[data-stage=coast]{background:linear-gradient(#839da8,#d6cbb0 54%,#799497)}
+
+@media(min-width:740px) and (min-height:450px){
+  #arena.light-render{width:704px;height:396px;margin:auto}
+  .light-render .game-header{inset:8px 10px auto}
+  .light-render #radio{bottom:20px;max-width:62%;padding:3px 7px}
+  .light-render #radio p{font-size:13px}
+  .light-render #radar{width:68px;right:10px;bottom:10px}
+  .light-render .hud,.light-render #vitals{left:10px}
+  .light-render .hud{bottom:10px}
+  .light-render #vitals{bottom:64px}
+  .light-render #weaponRig[data-sprite]::after{width:35%}
+}

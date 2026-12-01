@@ -12,11 +12,12 @@ function tileSurface(tile,stage){
   if(stage==='yard')return ['yard-wall',3.8];
   return tile===2?['facade',5.65]:tile===3?['brickwork',5.12]:['facade',6.7];
 }
-function architecture(root,map,stage){
+function architecture(root,map,stage,light=false){
   const rows=map.length,cols=map[0].length;
   const tile=(x,y)=>Number(map[y]?.[x]||0);
-  for(let x=0;x<cols;x+=4)for(let y=0;y<rows;y+=4){
-    const length=Math.min(4,cols-x),width=Math.min(4,rows-y);
+  const block=light?8:4;
+  for(let x=0;x<cols;x+=block)for(let y=0;y<rows;y+=block){
+    const length=Math.min(block,cols-x),width=Math.min(block,rows-y);
     floorMark(root,y+width/2,-x-length/2,width+.005,length+.005,stage==='boss'?'terminal-floor':'street-floor',0);
   }
   // Merge adjacent coplanar faces. Only exposed masonry is sent to the compositor.
@@ -35,18 +36,19 @@ function architecture(root,map,stage){
         }
         const [mat,h]=tileSurface(t,stage),cx=dx?line+.5+dx*.5:(at+end)/2,cy=dx?(at+end)/2:line+.5+dy*.5;
         // Short spans also clip correctly when the camera crosses a wall endpoint.
-        const panelWidth=t>=5?1:3;
+        const panelWidth=t>=5?(light?2:1):(light?5:3);
         for(let u=at;u<end;u+=panelWidth){
           const span=Math.min(panelWidth,end-u),center=u+span/2;
           const fx=dx?cx:center,fy=dx?center:cy;
-          for(let z=0;z<h;z+=2.8){
-            const band=Math.min(2.8,h-z);
+          const bandHeight=light?h:2.8;
+          for(let z=0;z<h;z+=bandHeight){
+            const band=Math.min(bandHeight,h-z);
             const panel=face3(root,fy,z+band/2,-fx,span+.004,band+.004,'rotateY('+rotation+'deg)',mat,dy<0?.18:dx>0?.12:.03);
             if(t===5)panel.classList.add('yard-divider');
             panel.style.backgroundPosition='0 0,'+px(-u)+' '+px(z+band-h);
           }
         }
-        if(stage==='street'){
+        if(stage==='street'&&!light){
           const ledge=face3(root,cy,h-.14,-cx,end-at,.17,'rotateY('+rotation+'deg)','cornice');
           ledge.style.backfaceVisibility='visible';
         }
@@ -74,6 +76,7 @@ function architecture(root,map,stage){
     floorMark(root,y+.39,-cols/2,1.38,cols-2,'track-bed',.008);
     for(const offset of [0,.8])floorMark(root,y+offset,-cols/2,.047,cols-2,'rail',.023);
   }
+  if(light)return;
   const wireYs=stage==='yard'?[4.8,10.3,14.9]:[8.7];
   for(const y of wireYs)box3(root,y,3.95,-cols/2,.017,.017,cols-2,'wire');
   for(const x of (stage==='yard'?[7,16,26]:[6.2,13.2,19.7])){
@@ -99,8 +102,8 @@ function architecture(root,map,stage){
     box3(crane,-.7,4.42,0,.043,1.45,.043,'wire');
   }
 }
-function prop3(root,type){
-  if(['kajo','saro','guard','giant','gman','ghost','soul'].includes(type))return actor3(root,type);
+function prop3(root,type,light=false){
+  if(['kajo','saro','guard','giant','gman','ghost','soul'].includes(type))return actor3(root,type,light);
   if(type.startsWith('coast')&&coastProp(root,type))return null;
   if(type==='stationTrain'){stationTrainModel(root);return null}
   if(type==='cell'){
@@ -157,13 +160,15 @@ class CityScene{
     this.radar=document.getElementById('radar');this.instances=new Map();
   }
   build(g){
-    this.camera.replaceChildren();this.instances.clear();this.map=g.map;this.fixedView='';
+    this.mini?.dispose();this.camera.replaceChildren();this.instances.clear();this.map=g.map;this.fixedView='';this.light=prefs.graphics==='light';this.weapon=null;this.nextRadar=0;
     const stage=g.encounter?'boss':g.village?'coast':g.yard?'yard':'street';this.viewport.dataset.stage=stage;
-    this.fixed=document.createElement('div');this.moving=document.createElement('div');if(g.village)coastArchitecture(this.fixed,g.map);else architecture(this.fixed,g.map,stage);
+    this.fixed=document.createElement('div');this.moving=document.createElement('div');if(g.village)coastArchitecture(this.fixed,g.map,this.light);else architecture(this.fixed,g.map,stage,this.light);
     for(const o of stage==='street'?stationProps:stage==='yard'?yardProps:[]){
+      if(this.light&&o.type==='lamp')continue;
       const n=group3(this.fixed);n.style.transform=place3(o.x,o.y,0);prop3(n,o.type);
     }
-    this.staticBatch=new SurfaceBatch(this.fixed,this.camera);
+    this.mini=this.light?new MiniLayer(this.camera):null;
+    this.staticBatch=new SurfaceBatch(this.fixed,this.camera,this.mini);
     this.radar.replaceChildren();this.radar.setAttribute('viewBox','0 0 '+g.map[0].length+' '+g.map.length);
     let path='';
     g.map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v!=='0')path+='M'+x+' '+y+'h1v1h-1z'}));
@@ -187,23 +192,26 @@ class CityScene{
   }
   render(g,time){
     const w=this.viewport.clientWidth,h=this.viewport.clientHeight;if(!w||!h)return;
-    if(this.map!==g.map)this.build(g);
+    if(this.map!==g.map||this.light!==(prefs.graphics==='light'))this.build(g);
     const focal=Math.min(w*.93,h*.77);
-    if(!g.encounter){
+    if(this.light)this.mini.resize(w,h);
+    if(!this.light&&!g.encounter){
       this.viewport.style.setProperty('--sky-x',Math.round(-g.angle*420)+'px');
       this.viewport.style.setProperty('--sky-y',(48+g.cameraPitch*28)+'%');
     }
     const motion=Math.min(1,Math.hypot(g.vx,g.vy)/3);
-    const bob=Math.sin(g.bob)*.027*motion,shake=(g.yard?.shake||0)*Math.sin(time*.049)*.085;
+    const bob=this.light?0:Math.sin(g.bob)*.027*motion,shake=(g.yard?.shake||0)*Math.sin(time*.049)*.085;
     const view=new DOMMatrix().rotateAxisAngle(1,0,0,g.cameraPitch*180/Math.PI).rotateAxisAngle(0,1,0,g.angle*180/Math.PI)
       .translate(-g.y*UNIT,(g.eye+bob+shake)*UNIT,g.x*UNIT);
     const viewKey=[w,h,g.x,g.y,g.angle,g.cameraPitch,g.eye+bob+shake].join('/');
     if(this.fixedView!==viewKey){this.staticBatch.draw(view,focal,w/2,h/2);this.fixedView=viewKey}
     const counts={},present=new Set();
     for(const o of this.items(g)){
-      const type=o.type,key=type+':'+(counts[type]=(counts[type]||0)+1);
+      const type=o.type;
+      if(this.light&&(type==='metalSpark'||type==='concreteDust'))continue;
+      const key=type+':'+(counts[type]=(counts[type]||0)+1);
       let instance=this.instances.get(key);
-      if(!instance){const root=group3(this.moving);instance={root,rig:prop3(root,type),lastDraw:''};instance.batch=new SurfaceBatch(root,this.camera);this.instances.set(key,instance)}
+      if(!instance){const root=group3(this.moving);instance={root,rig:prop3(root,type,this.light),lastDraw:''};instance.batch=new SurfaceBatch(root,this.camera,this.mini);this.instances.set(key,instance)}
       present.add(key);let height=o.z||0,rotation=0,scale='';
       if(instance.rig){
         const facing=o.facing??Math.PI;
@@ -233,11 +241,16 @@ class CityScene{
       }
     }
     for(const [key,obj] of this.instances)if(!present.has(key)){obj.batch.dispose();obj.root.remove();this.instances.delete(key)}
+    this.mini?.flush();
     const weapon=g.village?(g.village.ready?'rod':'empty'):g.yard?.armed?'pulse':'gravity';
+    const flatGun=this.light&&(weapon==='gravity'||weapon==='pulse');
     if(this.weapon!==weapon){
       this.rig.replaceChildren();this.weapon=weapon;
       const model=document.createElement('div');
-      if(weapon==='pulse')pulseModel(model,true);else if(weapon==='rod')coastRodModel(model);else if(weapon==='gravity')gravityModel(model);
+      this.rig.dataset.sprite=flatGun?weapon:'';
+      if(!flatGun){
+        if(weapon==='pulse')pulseModel(model,true);else if(weapon==='rod')coastRodModel(model);else if(weapon==='gravity')gravityModel(model);
+      }
       this.gunBatch=new SurfaceBatch(model,this.rig);
       const payload=document.createElement('div'),orb=document.createElement('div');
       prop3(payload,'cell');prop3(orb,'orb');
@@ -247,16 +260,22 @@ class CityScene{
       this.flashBatch=new SurfaceBatch(flash,this.rig);
       this.lastGun='';
     }
-    const kick=g.beam*.036,side=.29+Math.sin(g.bob*.5)*.011*motion;
-    const gunKey=[side,bob,kick,g.held,g.encounter?.holding,w,h].join('/');
+    if(flatGun){
+      const pose=g.beam>.78?'2':g.beam>.34?'1':'0';
+      if(this.rig.dataset.pose!==pose)this.rig.dataset.pose=pose;
+    }
+    const kick=flatGun?0:g.beam*.036,side=this.light?.29:.29+Math.sin(g.bob*.5)*.011*motion;
+    const gunKey=[side,bob,kick,g.held,g.encounter?.holding,!flatGun&&g.beam>.82,w,h].join('/');
     if(this.lastGun!==gunKey){
-      const gunView=new DOMMatrix(local3(side,-.301+bob*.25,-.79+kick)+' rotateY(13deg) rotateX('+(-5-g.beam*4)+'deg)');
+      const gunView=new DOMMatrix(local3(side,-.301+bob*.25,-.79+kick)+' rotateY(13deg) rotateX('+(-5-(flatGun?0:g.beam*4))+'deg)');
       this.gunBatch.draw(gunView,focal,w/2,h/2);
       if(g.held>=0)this.payloadBatch.draw(gunView.multiply(new DOMMatrix(local3(-.40,-.15,-.90)+' scale3d(.45,.45,.45)')),focal,w/2,h/2);else this.payloadBatch.hide();
       if(g.encounter?.holding)this.orbBatch.draw(gunView.multiply(new DOMMatrix(local3(-.30,-.12,-.93)+' scale3d(.28,.28,.28)')),focal,w/2,h/2);else this.orbBatch.hide();
-      if(weapon==='pulse'&&g.beam>.82)this.flashBatch.draw(gunView.multiply(new DOMMatrix(local3(0,.013,-.60))),focal,w/2,h/2);else this.flashBatch.hide();
+      if(!flatGun&&weapon==='pulse'&&g.beam>.82)this.flashBatch.draw(gunView.multiply(new DOMMatrix(local3(0,.013,-.60))),focal,w/2,h/2);else this.flashBatch.hide();
       this.lastGun=gunKey;
     }
+    if(this.light&&time<this.nextRadar)return;
+    this.nextRadar=time+100;
     this.player.setAttribute('transform','translate('+g.x+' '+g.y+') rotate('+g.angle*180/Math.PI+')');
     const goal=g.encounter?.target||(g.village?coastSpots[g.village.target]:g.yard?(g.yard.armed?yardGate:rebels[0]):g.held>=0?g.station:g.cells.find(c=>!c.inPlace)||g.trainDoor);
     this.waypoint.setAttribute('cx',goal.x);this.waypoint.setAttribute('cy',goal.y);

@@ -86,13 +86,15 @@ function coastIslands(root){
   box3(spire,0,5.0,0,1.45,10,1.75,'coast-spire');box3(spire,.34,11.0,-.02,.63,4.4,.98,'coast-spire');
   box3(spire,-.32,9.8,.90,.064,3.6,.07,'coast-relay');
 }
-function coastArchitecture(root,map){
+function coastArchitecture(root,map,light=false){
   const size=map[0].length;
   // Ground faces use the projector's ground layers to avoid drawing over walls.
-  for(let x=-5;x<size+7;x+=4)for(let y=-6;y<12;y+=3)
-    floorMark(root,y+1.5,-x-2,3.01,4.01,'street-floor coast-ground',0);
-  for(let x=-40;x<=64;x+=10)for(let y=12;y<62;y+=10)
-    floorMark(root,y+5,-x-5,10.02,10.02,'street-floor coast-water',-.32);
+  const dx=light?8:4,dy=light?6:3;
+  for(let x=-5;x<size+7;x+=dx)for(let y=-6;y<12;y+=dy)
+    floorMark(root,y+dy/2,-x-dx/2,dy+.01,dx+.01,'street-floor coast-ground',0);
+  const waterTile=light?25:10;
+  for(let x=-40;x<=64;x+=waterTile)for(let y=12;y<62;y+=waterTile)
+    floorMark(root,y+waterTile/2,-x-waterTile/2,waterTile+.02,waterTile+.02,'street-floor coast-water',-.32);
   for(let x=1;x<23;x+=2){
     face3(root,12,-.16,-x-1,2.01,.34,'rotateY(90deg)','coast-bank');
     floorMark(root,11.7,-x-1,.60,2.01,'track-bed coast-shingle',.016);
@@ -103,7 +105,7 @@ function coastArchitecture(root,map){
   coastHouse(root,19,4,3.72,3.78,'coast-ochre');
   const shed=coastPlace(root,-1.6,8.4,0,90);box3(shed,0,1.10,0,3.6,2.2,3,'coast-sage');
   box3(shed,0,2.24,0,3.88,.20,3.35,'coast-roof');
-  for(const [x,y] of [[2.5,10.35],[10.45,7.25],[14.6,11.35],[21.25,9.8]])coastLantern(root,x,y);
+  if(!light)for(const [x,y] of [[2.5,10.35],[10.45,7.25],[14.6,11.35],[21.25,9.8]])coastLantern(root,x,y);
   // Deck planks sit at foot level. A gap in the mooring posts is the boat pickup.
   for(let y=11;y<18;y++)
     floorMark(root,y+.5,-13,1.005,2.015,'track-bed coast-deck',.045);
@@ -123,7 +125,7 @@ function coastArchitecture(root,map){
   const quay=coastPlace(root,14.72,11.54,0,90);
   box3(quay,0,.59,0,.11,1.18,.12,'coast-tar');
   const ring=face3(quay,0,.86,-.081,.48,.48,'rotateY(180deg)','coast-buoy');ring.style.borderRadius='50%';
-  for(const [x,y] of [[9.5,10.85],[17,10.6],[17.6,10.7]]){
+  if(!light)for(const [x,y] of [[9.5,10.85],[17,10.6],[17.6,10.7]]){
     const basket=coastPlace(root,x,y);box3(basket,0,.21,0,.51,.42,.62,'coast-creel');
   }
   // The gate interrupts the concrete sea wall just above the lane.
@@ -143,6 +145,7 @@ function coastArchitecture(root,map){
     }
     outline.push([100,100]);trees.style.clipPath='polygon('+outline.map(([r,h])=>r+'% '+h+'%').join(',')+')';
   }
+  if(light)return;
   for(let x=1;x<=23;x+=2){
     const fence=coastPlace(root,x,.92);
     box3(fence,0,.52,0,.10,1.04,.10,'coast-tar');
